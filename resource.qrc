@@ -1,0 +1,11 @@
+<RCC>
+    <qresource prefix="/">
+        <file>background.png</file>
+        <file>This PC.png</file>
+        <file>Clips.png</file>
+        <file>PlantsVSZombies.png</file>
+        <file>QQ.png</file>
+        <file>Sunflower.gif</file>
+        <file>Peashooter.gif</file>
+    </qresource>
+</RCC>
