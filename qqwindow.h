@@ -22,6 +22,7 @@ class QQWindow : public QWidget {
 public:
     explicit QQWindow(QWidget *parent = nullptr);
     ~QQWindow() override;
+    void triggerBossUrge();
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
@@ -77,6 +78,8 @@ private:
 
     // 状态
     bool m_waitingForReply = false;
+signals:
+    void bossReplyFinished();
 };
 
 #endif // QQWINDOW_H

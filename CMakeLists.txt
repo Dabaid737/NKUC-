@@ -68,17 +68,11 @@ else()
         )
     endif()
 endif()
-
-# 原来这里只链接了 Widgets
-# 现在需要同时链接 Widgets 和 Network
 target_link_libraries(worksimulator PRIVATE
     Qt${QT_VERSION_MAJOR}::Widgets
     Qt${QT_VERSION_MAJOR}::Network
 )
 
-# Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
-# If you are developing for iOS or macOS you should consider setting an
-# explicit, fixed bundle identifier manually though.
 if(${QT_VERSION} VERSION_LESS 6.1.0)
   set(BUNDLE_ID_OPTION MACOSX_BUNDLE_GUI_IDENTIFIER com.example.worksimulator)
 endif()

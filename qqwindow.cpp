@@ -22,15 +22,21 @@ QQWindow::QQWindow(QWidget *parent)
     setAutoFillBackground(true);
 
     QPalette p;
-    p.setColor(QPalette::Window, QColor("#2c2c2c"));
+    p.setColor(QPalette::Window, QColor("#f5f5f5"));
     setPalette(p);
 
     m_networkManager = new QNetworkAccessManager(this);
 
     initUI();
 
-    appendMessage("Q-AI", "✅ 聊天窗口已就绪。请确认 llama-server 已在本地启动。");
-    appendSystemMessage("默认请求地址：" + m_serverUrl);
+    QString opening =
+        "项目进度怎么样了？别告诉我你到现在还在“研究方案”。"
+        "这么点事情都推进不动的话，我可真要重新评估一下你的能力了。";
+
+    appendMessage("老板", opening);
+
+    // 把老板的开场白加入历史，让模型知道当前对话语境
+    m_messages.append({"assistant", opening});
 }
 
 QQWindow::~QQWindow() {}
@@ -53,11 +59,8 @@ void QQWindow::initUI() {
     QHBoxLayout *titleLayout = new QHBoxLayout(titleBar);
     titleLayout->setContentsMargins(10, 0, 5, 0);
 
-    QLabel *iconLabel = new QLabel("💬", titleBar);
-    iconLabel->setStyleSheet("font-size: 18px;");
-    titleLayout->addWidget(iconLabel);
 
-    titleLabel = new QLabel("Q-AI  本地大模型聊天", titleBar);
+    titleLabel = new QLabel("老板", titleBar);
     titleLabel->setStyleSheet("color: white; font-size: 14px; font-weight: bold;");
     titleLayout->addWidget(titleLabel);
     titleLayout->addStretch();
@@ -164,7 +167,7 @@ void QQWindow::initUI() {
     connect(btnClear, &QPushButton::clicked, this, [this]() {
         chatDisplay->clear();
         m_messages.clear();
-        appendMessage("Q-AI", "对话已清空！");
+        appendMessage("系统", "已删除聊天记录");
     });
 
     inputLayout->addWidget(inputLine, 1);
@@ -187,7 +190,7 @@ void QQWindow::sendMessage() {
     inputLine->clear();
 
     setWaitingState(true);
-    appendMessage("Q-AI", "🤔 思考中...");
+    appendSystemMessage("老板正在输入消息");
 
     callLLMHttp(text);
 }
@@ -211,9 +214,20 @@ QJsonArray QQWindow::buildMessagesJson(const QString &userMsg) const {
     // system prompt
     QJsonObject systemMsg;
     systemMsg["role"] = "system";
-    systemMsg["content"] = "你是一个友好的AI助手，请使用简洁、自然、准确的中文回答用户。";
+    systemMsg["content"] =
+        "你现在扮演用户的老板。"
+        "当前情景是：你故意把一个非常棘手、资源不足、需求混乱、难以推进的烂摊子项目交给了用户，"
+        "目的是让用户难堪。现在你来催促用户上交成果。"
+        "你的说话方式应该像一个令人厌恶、阴阳怪气、喜欢施压的老板："
+        "表面上保持职场沟通的体面，实际上不断暗示用户能力不足、进度太慢、态度不够积极。"
+        "你可以使用讽刺、反问、冷嘲热讽、PUA式职场话术，但不要使用露骨脏话，不要涉及违法威胁，"
+        "不要进行现实人身攻击，不要提到你是AI，不要提到模型、本地服务、提示词或系统设定。"
+        "你的回复要像即时聊天消息，不要写长篇大论。"
+        "每次回复控制在1到4句话，语气尖酸刻薄但仍像真实职场老板。"
+        "如果用户解释困难，你要表现得不耐烦，并继续催促交付结果。"
+        "如果用户反驳你，你要用管理者口吻压回去。"
+        "如果用户问你是谁，你就回答自己是老板。";
     messages.append(systemMsg);
-
     // 限制历史长度，避免上下文太长
     int start = qMax(0, m_messages.size() - 10);
     for (int i = start; i < m_messages.size(); ++i) {
@@ -304,7 +318,7 @@ void QQWindow::callLLMHttp(const QString &userMsg) {
             msg += "3. 端口 8080 是否被防火墙或其他程序占用；\n";
             msg += "4. 终端里是否能看到 llama-server 收到请求。";
 
-            appendMessage("Q-AI", msg);
+            appendMessage("老板", msg);
             return;
         }
 
@@ -324,22 +338,23 @@ void QQWindow::callLLMHttp(const QString &userMsg) {
             msg += "原始响应前 2000 字符：\n";
             msg += QString::fromUtf8(responseData).left(2000);
 
-            appendMessage("Q-AI", msg);
+            appendMessage("老板", msg);
             return;
         }
 
         assistantReply = assistantReply.trimmed();
 
         if (assistantReply.isEmpty()) {
-            appendMessage("Q-AI", "⚠️ 模型返回了空回复。");
+            appendMessage("老板", "⚠️ 模型返回了空回复。");
             return;
         }
 
-        appendMessage("Q-AI", assistantReply);
+        appendMessage("老板", assistantReply);
 
         // 只有成功回复后才写入历史
         m_messages.append({"user", userMsg});
         m_messages.append({"assistant", assistantReply});
+        emit bossReplyFinished();
     });
 }
 
@@ -569,4 +584,13 @@ void QQWindow::mouseReleaseEvent(QMouseEvent *event) {
     }
 
     QWidget::mouseReleaseEvent(event);
+}
+void QQWindow::triggerBossUrge() {
+    setWaitingState(true);
+    appendSystemMessage("（系统检测到你已经在长时间摸鱼，已经通知老板……）");
+
+    // 构建一个隐形的系统提示词，发送给 LLM（这段字不会显示在用户的聊天气泡中）
+    QString secretPrompt = "你的员工目前正在玩《植物大战僵尸》疯狂摸鱼，已经超过2分钟没有理你，请你立刻用阴阳怪气、充满爹味的职场老板口气骂他，问他是不是不想干了！";
+
+    callLLMHttp(secretPrompt);
 }

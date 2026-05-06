@@ -91,8 +91,9 @@ public:
 
 private slots:
     void onIconDoubleClicked(const QString &name);
-    void onPvZWindowClosed();      // 用于清空野指针
+    void onPvZWindowClosed();
     void onQQWindowClosed();
+    void onSlackTimeout();
 
 private:
     void openPvZ();
@@ -102,6 +103,7 @@ private:
 
     QWidget *m_pvzWindow = nullptr;
     QWidget *m_qqWindow = nullptr;
+    QTimer *m_slackTimer = nullptr;
 };
 
 #endif // MAINWINDOW_H

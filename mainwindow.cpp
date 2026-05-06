@@ -1,11 +1,12 @@
-#include "mainwindow.h"
 #include <QMessageBox>
 #include <QPixmap>
 #include <QPalette>
 #include <QApplication>
+#include <QRandomGenerator>
 #include "pvzwindow.h"
-#include"qqwindow.h"
-
+#include "qqwindow.h"
+#include "gameview.h"
+#include "mainwindow.h"
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
 {
@@ -57,27 +58,6 @@ void MainWindow::onIconDoubleClicked(const QString &name) {
     else if (name == "QQ")       openQQ();
 }
 
-void MainWindow::openPvZ() {
-    if (m_pvzWindow) {
-        m_pvzWindow->show();
-        m_pvzWindow->raise();
-        return;
-    }
-
-    // ★ 父对象设为 MainWindow 自身，不是 centralWidget()
-    m_pvzWindow = new PvZWindow(this);
-    m_pvzWindow->setGeometry(100, 50, 960, 520);
-
-    // ★ 窗口销毁时自动清空指针
-    connect(m_pvzWindow, &QObject::destroyed, this, &MainWindow::onPvZWindowClosed);
-
-    m_pvzWindow->show();
-    m_pvzWindow->raise();
-}
-
-void MainWindow::onPvZWindowClosed() {
-    m_pvzWindow = nullptr;
-}
 
 void MainWindow::openQQ() {
     if (m_qqWindow) {
@@ -86,13 +66,31 @@ void MainWindow::openQQ() {
         return;
     }
 
-    m_qqWindow = new QQWindow(this);
+    // 1. 创建窗口
+    QQWindow *qq = new QQWindow(this);
+    m_qqWindow = qq;
     m_qqWindow->setGeometry(600, 80, 520, 620);
+
     connect(m_qqWindow, &QObject::destroyed, this, &MainWindow::onQQWindowClosed);
+
+    // 2. ★ 实现随机重启计时器的功能
+    connect(qq, &QQWindow::bossReplyFinished, this, [this]() {
+        // 如果游戏还没关，且计时器存在
+        if (m_pvzWindow && m_slackTimer) {
+            // 生成一个 1 到 3 分钟之间的随机毫秒数
+            // 60,000ms (1分钟) + [0, 120,000)ms (0-2分钟)
+            int randomTime = 60000 + QRandomGenerator::global()->bounded(120000);
+
+            m_slackTimer->start(randomTime);
+
+            qDebug() << "老板回复完毕，由于你还没关游戏，下一次查岗将在"
+                     << randomTime / 1000 << "秒后发生";
+        }
+    });
+
     m_qqWindow->show();
     m_qqWindow->raise();
 }
-
 void MainWindow::onQQWindowClosed() {
     m_qqWindow = nullptr;
 }
@@ -103,4 +101,54 @@ void MainWindow::openThisPC() {
 
 void MainWindow::openFolder() {
     QMessageBox::information(this, "新建文件夹", "文件夹窗口（待实现）");
+}
+void MainWindow::openPvZ() {
+    if (m_pvzWindow) {
+        m_pvzWindow->show();
+        m_pvzWindow->raise();
+        return;
+    }
+
+    m_pvzWindow = new PvZWindow(this);
+    m_pvzWindow->setGeometry(100, 50, 960, 520);
+    connect(m_pvzWindow, &QObject::destroyed, this, &MainWindow::onPvZWindowClosed);
+
+    // ★ 新增逻辑：启动 2 分钟 (120000 毫秒) 计时器
+    if (!m_slackTimer) {
+        m_slackTimer = new QTimer(this);
+        m_slackTimer->setSingleShot(true); // 确保只触发一次
+        connect(m_slackTimer, &QTimer::timeout, this, &MainWindow::onSlackTimeout);
+    }
+    m_slackTimer->start(120000); // 2分钟后老板来查岗
+
+    m_pvzWindow->show();
+    m_pvzWindow->raise();
+}
+
+// 2. 修改 onPvZWindowClosed()，员工关闭游戏则停止计时
+void MainWindow::onPvZWindowClosed() {
+    m_pvzWindow = nullptr;
+
+    // ★ 新增逻辑：窗口关了就暂停计时，撤销发火判定
+    if (m_slackTimer && m_slackTimer->isActive()) {
+        m_slackTimer->stop();
+    }
+}
+
+// 3. ★ 新增槽函数实现：摸鱼超时后，老板出击
+void MainWindow::onSlackTimeout() {
+    // 如果这时候QQ聊天窗没开，强制自动弹开
+    if (!m_qqWindow) {
+        openQQ();
+    } else {
+        // 如果已经开了，就把它强制顶到最前面
+        m_qqWindow->show();
+        m_qqWindow->raise();
+    }
+
+    // 调用 QQ 窗口里的老板发火接口
+    QQWindow *qq = qobject_cast<QQWindow*>(m_qqWindow);
+    if (qq) {
+        qq->triggerBossUrge();
+    }
 }
