@@ -6,6 +6,7 @@
 #include <QMouseEvent>
 #include <QVBoxLayout>
 #include <QPoint>
+#include <QTimer>
 class QQWindow;
 
 // ==================== DraggableItem ====================

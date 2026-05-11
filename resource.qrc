@@ -5,7 +5,10 @@
         <file>Clips.png</file>
         <file>PlantsVSZombies.png</file>
         <file>QQ.png</file>
+        <file>Sun.png</file>
         <file>Sunflower.gif</file>
         <file>Peashooter.gif</file>
+        <file>PeaBullet.png</file>
+        <file>Zombie.png</file>
     </qresource>
 </RCC>

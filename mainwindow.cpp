@@ -59,49 +59,27 @@ void MainWindow::onIconDoubleClicked(const QString &name) {
 }
 
 
-void MainWindow::openQQ() {
-    if (m_qqWindow) {
-        m_qqWindow->show();
-        m_qqWindow->raise();
-        return;
-    }
-
-    // 1. 创建窗口
-    QQWindow *qq = new QQWindow(this);
-    m_qqWindow = qq;
-    m_qqWindow->setGeometry(600, 80, 520, 620);
-
-    connect(m_qqWindow, &QObject::destroyed, this, &MainWindow::onQQWindowClosed);
-
-    // 2. ★ 实现随机重启计时器的功能
-    connect(qq, &QQWindow::bossReplyFinished, this, [this]() {
-        // 如果游戏还没关，且计时器存在
-        if (m_pvzWindow && m_slackTimer) {
-            // 生成一个 1 到 3 分钟之间的随机毫秒数
-            // 60,000ms (1分钟) + [0, 120,000)ms (0-2分钟)
-            int randomTime = 60000 + QRandomGenerator::global()->bounded(120000);
-
-            m_slackTimer->start(randomTime);
-
-            qDebug() << "老板回复完毕，由于你还没关游戏，下一次查岗将在"
-                     << randomTime / 1000 << "秒后发生";
-        }
-    });
-
-    m_qqWindow->show();
-    m_qqWindow->raise();
-}
 void MainWindow::onQQWindowClosed() {
     m_qqWindow = nullptr;
 }
 
 void MainWindow::openThisPC() {
-    QMessageBox::information(this, "此电脑", "此电脑窗口（待实现）");
+    QMessageBox::information(this, "此电脑", "此电脑窗口");
 }
 
 void MainWindow::openFolder() {
-    QMessageBox::information(this, "新建文件夹", "文件夹窗口（待实现）");
+    QMessageBox::information(this, "新建文件夹", "文件夹窗口");
 }
+
+
+
+
+//
+
+
+
+
+
 void MainWindow::openPvZ() {
     if (m_pvzWindow) {
         m_pvzWindow->show();
@@ -113,29 +91,17 @@ void MainWindow::openPvZ() {
     m_pvzWindow->setGeometry(100, 50, 960, 520);
     connect(m_pvzWindow, &QObject::destroyed, this, &MainWindow::onPvZWindowClosed);
 
-    // ★ 新增逻辑：启动 2 分钟 (120000 毫秒) 计时器
+//启动 2 分钟 (120000 毫秒) 计时器
     if (!m_slackTimer) {
         m_slackTimer = new QTimer(this);
-        m_slackTimer->setSingleShot(true); // 确保只触发一次
+        m_slackTimer->setSingleShot(true); // 只触发一次标准的两分钟计时器
         connect(m_slackTimer, &QTimer::timeout, this, &MainWindow::onSlackTimeout);
     }
     m_slackTimer->start(120000); // 2分钟后老板来查岗
-
     m_pvzWindow->show();
     m_pvzWindow->raise();
 }
-
-// 2. 修改 onPvZWindowClosed()，员工关闭游戏则停止计时
-void MainWindow::onPvZWindowClosed() {
-    m_pvzWindow = nullptr;
-
-    // ★ 新增逻辑：窗口关了就暂停计时，撤销发火判定
-    if (m_slackTimer && m_slackTimer->isActive()) {
-        m_slackTimer->stop();
-    }
-}
-
-// 3. ★ 新增槽函数实现：摸鱼超时后，老板出击
+//摸鱼超时后，老板出击
 void MainWindow::onSlackTimeout() {
     // 如果这时候QQ聊天窗没开，强制自动弹开
     if (!m_qqWindow) {
@@ -145,10 +111,60 @@ void MainWindow::onSlackTimeout() {
         m_qqWindow->show();
         m_qqWindow->raise();
     }
-
     // 调用 QQ 窗口里的老板发火接口
     QQWindow *qq = qobject_cast<QQWindow*>(m_qqWindow);
     if (qq) {
         qq->triggerBossUrge();
     }
 }
+/*
+void QQWindow::triggerBossUrge() {
+setWaitingState(true);
+appendSystemMessage("（系统检测到你已经在长时间摸鱼，已经通知老板……）");
+
+// 构建一个隐形的系统提示词，发送给 LLM（这段字不会显示在用户的聊天中）
+QString secretPrompt = "你的员工目前正在玩《植物大战僵尸》疯狂摸鱼，已经超过2分钟没有理你，请你立刻用阴阳怪气、充满爹味的职场老板口气骂他，问他是不是不想干了！";
+
+callLLMHttp(secretPrompt);//调用大模型，并把隐形的提示词发给大模型
+}
+*/
+
+void MainWindow::openQQ() {
+    if (m_qqWindow) {
+        m_qqWindow->show();
+        m_qqWindow->raise();
+        return;
+    }
+
+    //创建窗口
+    QQWindow *qq = new QQWindow(this);
+    m_qqWindow = qq;
+    m_qqWindow->setGeometry(600, 80, 520, 620);
+
+    connect(m_qqWindow, &QObject::destroyed, this, &MainWindow::onQQWindowClosed);
+
+    //实现随机重启计时器的功能
+    connect(qq, &QQWindow::bossReplyFinished, this, [this]() {
+        // 如果游戏还没关，且计时器存在
+        if (m_pvzWindow && m_slackTimer) {
+            // 生成一个 1 到 3 分钟之间的随机毫秒数
+            // 60,000ms (1分钟) + [0, 120,000)ms (0-2分钟)
+            int randomTime = 60000 + QRandomGenerator::global()->bounded(120000);
+
+            m_slackTimer->start(randomTime);
+        }
+    });
+
+    m_qqWindow->show();
+    m_qqWindow->raise();
+}
+//员工关闭游戏则停止计时
+void MainWindow::onPvZWindowClosed() {
+    m_pvzWindow = nullptr;
+
+    //计时器停止，老板忍了
+    if (m_slackTimer && m_slackTimer->isActive()) {
+        m_slackTimer->stop();
+    }
+}
+

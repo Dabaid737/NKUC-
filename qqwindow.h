@@ -22,7 +22,7 @@ class QQWindow : public QWidget {
 public:
     explicit QQWindow(QWidget *parent = nullptr);
     ~QQWindow() override;
-    void triggerBossUrge();
+    void triggerBossUrge();//这里是公有类，是因为有mainwindow.cpp也要访问这个函数
 
 protected:
     void mousePressEvent(QMouseEvent *event) override;
@@ -41,9 +41,9 @@ private:
     void setWaitingState(bool waiting);
 
     // LLM HTTP
-    void callLLMHttp(const QString &userMsg);
-    QJsonArray buildMessagesJson(const QString &userMsg) const;
-    QString parseLLMReply(const QByteArray &data, bool *ok, QString *errorString) const;
+    void callLLMHttp(const QString &userMsg);//调用大模型的函数
+    QJsonArray buildMessagesJson(const QString &userMsg) const;//创建json格式提示词的函数
+    QString parseLLMReply(const QByteArray &data, bool *ok, QString *errorString) const;//解析大模型回复的函数
 
     // 窗口组件
     QWidget     *titleBar = nullptr;
@@ -61,7 +61,6 @@ private:
     QString m_serverUrl = "http://127.0.0.1:8080/v1/chat/completions";
 
     // 模型名
-    // llama.cpp server 对 model 字段通常不严格检查，但 OpenAI 风格接口需要带上
     QString m_modelName = "local-qwen";
 
     // 对话历史
